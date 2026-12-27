@@ -27,7 +27,7 @@
     body.usuario #lienzo{background-image:none}
 
     /* ===== Las cajas de menú ===== */
-    .caja{position:absolute;padding:6px 8px;
+    .caja{position:absolute;box-sizing:border-box;padding:6px 8px;
       font-size:13px;font-weight:600;border:3px dashed var(--accent);border-radius:12px;background:light-dark(#fff5f8,#2a141c);
       transition:left .15s,top .15s;user-select:none;-webkit-user-select:none}
     .caja.arrastrando{transition:none;opacity:.85;border-style:solid;z-index:9}
@@ -35,7 +35,7 @@
     @media (prefers-reduced-motion:reduce){.caja{transition:none}}
 
     /* ===== Esquina para estirar ===== */
-    .estirar{position:absolute;right:-10px;bottom:-10px;width:28px;height:28px;border-radius:50%;background:var(--accent);touch-action:none}
+    .estirar{position:absolute;right:3px;bottom:3px;width:24px;height:24px;border-radius:50%;background:var(--accent);touch-action:none}
     body.usuario .estirar{display:none}
 
     /* ===== Botones de arriba y ventana para nombrar ===== */
@@ -84,6 +84,7 @@
     // La pantalla se divide en COLUMNAS iguales. El tamaño de cada celda
     // sale del ancho de la pantalla, así se adapta a cualquier celular o compu.
     const COLUMNAS = 8;
+    const HUECO = 4; // espacio en pixeles entre cada caja y la orilla de sus celdas
     const lienzo = document.getElementById('lienzo');
     let celda = 50;
 
@@ -91,18 +92,18 @@
     // Cada caja guarda su lugar como números enteros de la cuadrícula
     // (columna, fila, ancho, alto), no en pixeles. Así sirve en cualquier pantalla.
     const inicial = [
-      { id: 'pendientes', nombre: 'Pendientes', c: 1, f: 1, w: 3, h: 2 },
-      { id: 'personal',   nombre: 'Personal',   c: 4, f: 1, w: 3, h: 2 },
-      { id: 'recursos',   nombre: 'Recursos',   c: 1, f: 4, w: 3, h: 2 },
-      { id: 'inventario', nombre: 'Inventario', c: 4, f: 4, w: 3, h: 2 },
-      { id: 'metas',      nombre: 'Metas',      c: 1, f: 7, w: 6, h: 2 }
+      { id: 'pendientes', nombre: 'Pendientes', c: 0, f: 0, w: 4, h: 3 },
+      { id: 'personal',   nombre: 'Personal',   c: 4, f: 0, w: 4, h: 3 },
+      { id: 'recursos',   nombre: 'Recursos',   c: 0, f: 3, w: 4, h: 3 },
+      { id: 'inventario', nombre: 'Inventario', c: 4, f: 3, w: 4, h: 3 },
+      { id: 'metas',      nombre: 'Metas',      c: 0, f: 6, w: 8, h: 3 }
     ];
 
     // Se intenta recordar dónde dejaste las cajas. Si falla, se usa lo inicial (principio del fusible).
     let cajas;
-    try { cajas = JSON.parse(localStorage.getItem('myse-cajas')) || inicial; } catch (e) { cajas = inicial; }
+    try { cajas = JSON.parse(localStorage.getItem('myse-cajas-v2')) || inicial; } catch (e) { cajas = inicial; }
     if (!Array.isArray(cajas)) cajas = inicial;
-    const guardar = () => { try { localStorage.setItem('myse-cajas', JSON.stringify(cajas)); } catch (e) {} };
+    const guardar = () => { try { localStorage.setItem('myse-cajas-v2', JSON.stringify(cajas)); } catch (e) {} };
 
     const dibujar = () => {
       lienzo.innerHTML = '';
@@ -111,10 +112,12 @@
         el.className = 'caja';
         el.textContent = b.nombre;
         el.dataset.id = b.id;
-        el.style.left = b.c * celda + 'px';
-        el.style.top = b.f * celda + 'px';
-        el.style.width = b.w * celda + 'px';
-        el.style.height = b.h * celda + 'px';
+        // HUECO: cada caja se encoge un poquito por dentro de sus celdas,
+        // así nunca se tocan dos cajas vecinas ni se enciman sus bolitas.
+        el.style.left = b.c * celda + HUECO + 'px';
+        el.style.top = b.f * celda + HUECO + 'px';
+        el.style.width = b.w * celda - 2 * HUECO + 'px';
+        el.style.height = b.h * celda - 2 * HUECO + 'px';
         const esq = document.createElement('div');
         esq.className = 'estirar';
         el.appendChild(esq);
