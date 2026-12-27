@@ -120,7 +120,16 @@
     // La pantalla se divide en COLUMNAS iguales. El tamaño de cada celda
     // sale del ancho de la pantalla, así se adapta a cualquier celular o compu.
     const COLUMNAS = 8;
-    const AVATAR = { c: 2, f: 2, w: 4, h: 11 }; // lugar del avatar en la cuadrícula
+    // El avatar siempre cabe COMPLETO en la pantalla visible: se calcula su alto
+    // con lo que se ve, y el ancho sale de la proporción de la imagen (ancho / alto).
+    const RELACION = 200 / 550; // cambiar si la imagen del avatar tiene otra proporción
+    const avatarCaja = () => {
+      const visible = document.getElementById('telefono').clientHeight - 64;
+      const y = 2 * celda;
+      const h = Math.max(4 * celda, Math.min(visible - y - celda * 0.3, 12 * celda));
+      const w = h * RELACION;
+      return { x: (lienzo.clientWidth - w) / 2, y, w, h };
+    };
     const HUECO = 4; // espacio en pixeles entre cada caja y la orilla de sus celdas
     const lienzo = document.getElementById('lienzo');
     let celda = 50;
@@ -175,8 +184,8 @@
     const dibujarZonas = () => {
       capa = document.createElement('div');
       capa.id = 'capaZonas';
-      const W = AVATAR.w * celda, H = AVATAR.h * celda;
-      capa.style.left = AVATAR.c * celda + 'px'; capa.style.top = AVATAR.f * celda + 'px';
+      const A = avatarCaja(), W = A.w, H = A.h;
+      capa.style.left = A.x + 'px'; capa.style.top = A.y + 'px';
       capa.style.width = W + 'px'; capa.style.height = H + 'px';
       for (const z of zonas) {
         const el = document.createElement('div');
@@ -253,12 +262,13 @@
       lienzo.innerHTML = '';
       // El lienzo crece hacia abajo si las cajas llegan más lejos que la pantalla
       const fondo = cajas.reduce((m, b) => Math.max(m, b.f + b.h), 0);
-      lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (Math.max(fondo, AVATAR.f + AVATAR.h) + 1) * celda) + 'px';
-      // El avatar se acomoda en la cuadrícula igual que las cajas: 4 columnas de ancho, 11 filas de alto
+      lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (fondo + 1) * celda) + 'px';
+      const A = avatarCaja();
+      // El avatar va centrado y siempre se ve completo
       const av = document.createElement('img');
       av.id = 'avatar'; av.src = 'avatar.svg'; av.alt = '';
-      av.style.left = AVATAR.c * celda + 'px'; av.style.top = AVATAR.f * celda + 'px';
-      av.style.width = AVATAR.w * celda + 'px'; av.style.height = AVATAR.h * celda + 'px';
+      av.style.left = A.x + 'px'; av.style.top = A.y + 'px';
+      av.style.width = A.w + 'px'; av.style.height = A.h + 'px';
       lienzo.appendChild(av);
       dibujarZonas();
       for (const b of cajas) {
