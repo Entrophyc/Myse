@@ -20,7 +20,7 @@
     #candado:focus-visible{outline:3px solid var(--accent)}
 
     /* ===== El lienzo con cuadrícula ===== */
-    #lienzo{position:relative;height:calc(100vh - 64px);touch-action:none;
+    #lienzo{position:relative;min-height:calc(100vh - 64px);max-width:600px;margin:0 auto;touch-action:none;
       /* La cuadrícula: dos líneas que se repiten cada "celda" */
       background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
       background-size:var(--celda) var(--celda)}
@@ -105,8 +105,21 @@
     if (!Array.isArray(cajas)) cajas = inicial;
     const guardar = () => { try { localStorage.setItem('myse-cajas-v2', JSON.stringify(cajas)); } catch (e) {} };
 
+    // Busca el primer lugar libre (de arriba a abajo, de izquierda a derecha)
+    // donde cabe una caja de w x h sin encimarse con ninguna otra.
+    const choca = (c, f, w, h) => cajas.some(b => c < b.c + b.w && b.c < c + w && f < b.f + b.h && b.f < f + h);
+    const hueco = (w, h) => {
+      for (let f = 0; f < 500; f++)
+        for (let c = 0; c + w <= COLUMNAS; c++)
+          if (!choca(c, f, w, h)) return { c, f };
+      return { c: 0, f: 0 };
+    };
+
     const dibujar = () => {
       lienzo.innerHTML = '';
+      // El lienzo crece hacia abajo si las cajas llegan más lejos que la pantalla
+      const fondo = cajas.reduce((m, b) => Math.max(m, b.f + b.h), 0);
+      lienzo.style.height = Math.max(innerHeight - 64, (fondo + 3) * celda) + 'px';
       for (const b of cajas) {
         const el = document.createElement('div');
         el.className = 'caja';
@@ -232,7 +245,8 @@
         editando.nombre = nombre; editando.w = w; editando.h = h;
         editando.c = Math.min(editando.c, COLUMNAS - w);
       } else {
-        cajas.push({ id: 'caja-' + Date.now(), nombre, c: 0, f: 0, w, h });
+        const lugar = hueco(w, h);
+        cajas.push({ id: 'caja-' + Date.now(), nombre, c: lugar.c, f: lugar.f, w, h });
       }
       cerrar(); guardar(); dibujar();
     });
