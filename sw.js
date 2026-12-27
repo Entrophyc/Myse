@@ -1,10 +1,10 @@
 // Nombre de la copia guardada. Si cambias la app, sube el número (v3, v4...).
-const COPIA = 'myse-v5';
+const COPIA = 'myse-v7';
 
 // Al instalarse, guarda una copia de los archivos y entra en funciones de una vez
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(COPIA).then(c => c.addAll(['index.html', 'manifest.json'])));
+  e.waitUntil(caches.open(COPIA).then(c => c.addAll(['index.html', 'manifest.json', 'avatar.svg'])));
 });
 
 // Al activarse, tira las copias viejas para que no se quede la versión anterior

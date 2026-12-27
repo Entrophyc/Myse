@@ -31,13 +31,29 @@
     /* ===== El lienzo con cuadrícula ===== */
     #lienzo{position:relative;touch-action:none;
       /* La cuadrícula: dos líneas que se repiten cada "celda" */
-      background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
-      background-size:var(--celda) var(--celda)}
-    body.usuario #lienzo{background-image:none}
+      background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px),var(--cielo);
+      background-size:var(--celda) var(--celda),var(--celda) var(--celda),100% 100%}
+    body.usuario #lienzo{background-image:var(--cielo);background-size:100% 100%}
+    /* Capa 1, el fondo: cielo de atardecer con estrellas */
+    :root{--cielo:radial-gradient(1.5px 1.5px at 15% 8%,#fff,transparent),radial-gradient(1px 1px at 70% 5%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 18%,#fff,transparent),radial-gradient(1px 1px at 30% 22%,#fff,transparent),radial-gradient(1px 1px at 55% 14%,#fff,transparent),linear-gradient(#141833 0%,#2b2a55 40%,#6a4a78 62%,#e8977a 80%,#2a2445 100%)}
+    /* Capa 2, el avatar: no se puede tocar, los toques pasan a los botones */
+    #avatar{position:absolute;pointer-events:none;z-index:0}
+    .caja{z-index:2}
+    /* ===== Capa 3, las zonas del avatar (óvalos sobre la imagen) ===== */
+    #capaZonas{position:absolute;z-index:1}
+    .zona{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px dashed #ffd36b;
+      color:#fff;font-size:11px;font-weight:600;text-shadow:0 1px 3px #000;display:flex;align-items:center;justify-content:center;
+      touch-action:none;user-select:none;-webkit-user-select:none;transition:background .15s}
+    .zona .estirar{width:16px;height:16px;right:4%;bottom:4%;background:#ffd36b}
+    body.usuario .zona{border-color:transparent;color:transparent;text-shadow:none}
+    .zona.brilla{background:rgba(255,211,107,.45);border-color:#ffd36b}
+    #letrero{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#000c;color:#fff;
+      padding:10px 16px;border-radius:12px;font-size:16px;z-index:30;display:none}
+
 
     /* ===== Las cajas de menú ===== */
     .caja{position:absolute;box-sizing:border-box;padding:6px 8px;
-      font-size:13px;font-weight:600;border:3px dashed var(--accent);border-radius:12px;background:light-dark(#fff5f8,#2a141c);
+      font-size:13px;font-weight:600;border:3px dashed var(--accent);border-radius:12px;background:rgba(42,20,28,.35);color:#fff;text-shadow:0 1px 3px #000;
       transition:left .15s,top .15s;user-select:none;-webkit-user-select:none}
     .caja.arrastrando{transition:none;opacity:.85;border-style:solid;z-index:9}
     body.usuario .caja{border-style:solid;border-color:var(--line)}
@@ -48,9 +64,9 @@
     body.usuario .estirar{display:none}
 
     /* ===== Botón redondo ===== */
-    .caja.redonda{border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center}
+    .caja.redonda{border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;font-size:11px;padding:2px}
     /* En un círculo la esquina queda afuera, así que la bolita se mete hacia la orilla */
-    .caja.redonda .estirar{right:10%;bottom:10%}
+    .caja.redonda .estirar{right:8%;bottom:8%;width:16px;height:16px}
 
     /* ===== Botones de arriba y ventana para nombrar ===== */
     .botones{display:flex;gap:8px}
@@ -77,6 +93,7 @@
     </div>
   </header>
   <div id="lienzo"></div>
+  <div id="letrero" role="status"></div>
   </div>
 
   <!-- Ventana para crear o editar una caja -->
@@ -103,6 +120,7 @@
     // La pantalla se divide en COLUMNAS iguales. El tamaño de cada celda
     // sale del ancho de la pantalla, así se adapta a cualquier celular o compu.
     const COLUMNAS = 8;
+    const AVATAR = { c: 2, f: 2, w: 4, h: 11 }; // lugar del avatar en la cuadrícula
     const HUECO = 4; // espacio en pixeles entre cada caja y la orilla de sus celdas
     const lienzo = document.getElementById('lienzo');
     let celda = 50;
@@ -111,18 +129,15 @@
     // Cada caja guarda su lugar como números enteros de la cuadrícula
     // (columna, fila, ancho, alto), no en pixeles. Así sirve en cualquier pantalla.
     const inicial = [
-      { id: 'pendientes', nombre: 'Pendientes', c: 0, f: 0, w: 4, h: 3 },
-      { id: 'personal',   nombre: 'Personal',   c: 4, f: 0, w: 4, h: 3 },
-      { id: 'recursos',   nombre: 'Recursos',   c: 0, f: 3, w: 4, h: 3 },
-      { id: 'inventario', nombre: 'Inventario', c: 4, f: 3, w: 4, h: 3 },
-      { id: 'metas',      nombre: 'Metas',      c: 0, f: 6, w: 8, h: 3 }
+      // Menús sueltos (no van sobre el cuerpo). Los del cuerpo son "zonas", más abajo.
+      { id: 'metas', nombre: 'Metas', c: 6, f: 0, w: 2, h: 2, forma: 'redonda' }  // el cielo
     ];
 
     // Se intenta recordar dónde dejaste las cajas. Si falla, se usa lo inicial (principio del fusible).
     let cajas;
-    try { cajas = JSON.parse(localStorage.getItem('myse-cajas-v2')) || inicial; } catch (e) { cajas = inicial; }
+    try { cajas = JSON.parse(localStorage.getItem('myse-cajas-v4')) || inicial; } catch (e) { cajas = inicial; }
     if (!Array.isArray(cajas)) cajas = inicial;
-    const guardar = () => { try { localStorage.setItem('myse-cajas-v2', JSON.stringify(cajas)); } catch (e) {} };
+    const guardar = () => { try { localStorage.setItem('myse-cajas-v4', JSON.stringify(cajas)); } catch (e) {} };
 
     // Busca el primer lugar libre (de arriba a abajo, de izquierda a derecha)
     // donde cabe una caja de w x h sin encimarse con ninguna otra.
@@ -134,11 +149,118 @@
       return { c: 0, f: 0 };
     };
 
+
+    // ===== 2b. Las zonas del avatar =====
+    // Óvalos invisibles encima del avatar. Se guardan en PORCENTAJE del avatar
+    // (x, y = centro; w, h = tamaño), así siguen en su lugar en cualquier pantalla
+    // y con cualquier imagen de avatar.
+    const zonasInicial = [
+      { id: 'pendientes', nombre: 'Pendientes', x: 50, y: 13, w: 40, h: 16 }, // la mente
+      { id: 'personal',   nombre: 'Personal',   x: 60, y: 33, w: 22, h: 10 }, // el corazón
+      { id: 'recursos',   nombre: 'Recursos',   x: 33, y: 47, w: 22, h: 9 },  // el bolsillo
+      { id: 'inventario', nombre: 'Inventario', x: 28, y: 29, w: 20, h: 9 }   // la mochila (correa del hombro)
+    ];
+    let zonas;
+    try { zonas = JSON.parse(localStorage.getItem('myse-zonas-v1')) || zonasInicial; } catch (e) { zonas = zonasInicial; }
+    if (!Array.isArray(zonas)) zonas = zonasInicial;
+    const guardarZonas = () => { try { localStorage.setItem('myse-zonas-v1', JSON.stringify(zonas)); } catch (e) {} };
+    const MIN = 44; // tamaño mínimo en pixeles para tocar con el dedo sin fallar
+
+    const letrero = document.getElementById('letrero');
+    let tLetrero;
+    const avisar = t => { letrero.textContent = t; letrero.style.display = 'block';
+      clearTimeout(tLetrero); tLetrero = setTimeout(() => letrero.style.display = 'none', 1800); };
+
+    let capa;
+    const dibujarZonas = () => {
+      capa = document.createElement('div');
+      capa.id = 'capaZonas';
+      const W = AVATAR.w * celda, H = AVATAR.h * celda;
+      capa.style.left = AVATAR.c * celda + 'px'; capa.style.top = AVATAR.f * celda + 'px';
+      capa.style.width = W + 'px'; capa.style.height = H + 'px';
+      for (const z of zonas) {
+        const el = document.createElement('div');
+        el.className = 'zona'; el.dataset.id = z.id; el.textContent = z.nombre;
+        el.style.left = z.x + '%'; el.style.top = z.y + '%';
+        el.style.width = Math.max(MIN, z.w / 100 * W) + 'px';
+        el.style.height = Math.max(MIN, z.h / 100 * H) + 'px';
+        const esq = document.createElement('div'); esq.className = 'estirar'; el.appendChild(esq);
+        capa.appendChild(el);
+      }
+      lienzo.appendChild(capa);
+    };
+
+    // Revisa si una zona se encima con otra (fusible: avisa, no prohíbe)
+    const encimada = z => zonas.find(o => o !== z &&
+      Math.abs(o.x - z.x) * 2 < (o.w + z.w) * 0.6 && Math.abs(o.y - z.y) * 2 < (o.h + z.h) * 0.6);
+
+    let zTomada = null, zModo = null, zMovio = false;
+    lienzo.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.zona');
+      if (!el) return;
+      e.stopPropagation();
+      if (!admin) return;
+      zTomada = el; zMovio = false;
+      zModo = e.target.classList.contains('estirar') ? 'estirar' : 'mover';
+    }, true);
+    addEventListener('pointermove', e => {
+      if (!zTomada) return;
+      const z = zonas.find(x => x.id === zTomada.dataset.id);
+      const r = capa.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width * 100, py = (e.clientY - r.top) / r.height * 100;
+      zMovio = true;
+      if (zModo === 'mover') {
+        z.x = Math.max(0, Math.min(100, px)); z.y = Math.max(0, Math.min(100, py));
+        zTomada.style.left = z.x + '%'; zTomada.style.top = z.y + '%';
+      } else {
+        z.w = Math.max(5, Math.min(100, Math.abs(px - z.x) * 2));
+        z.h = Math.max(3, Math.min(100, Math.abs(py - z.y) * 2));
+        zTomada.style.width = Math.max(MIN, z.w / 100 * r.width) + 'px';
+        zTomada.style.height = Math.max(MIN, z.h / 100 * r.height) + 'px';
+      }
+    });
+    addEventListener('pointerup', () => {
+      if (!zTomada) return;
+      const z = zonas.find(x => x.id === zTomada.dataset.id);
+      zTomada = null;
+      if (!zMovio) return;
+      // Redondear a medio por ciento, para que no queden números raros
+      for (const k of ['x', 'y', 'w', 'h']) z[k] = Math.round(z[k] * 2) / 2;
+      guardarZonas();
+      const otra = encimada(z);
+      if (otra) avisar('Ojo: ' + z.nombre + ' se encima con ' + otra.nombre);
+    });
+
+    // Tocar una zona: brilla y abre su menú (por ahora, solo un letrero)
+    lienzo.addEventListener('click', e => {
+      const el = e.target.closest('.zona');
+      if (!el || (admin && zMovio)) return;
+      const z = zonas.find(x => x.id === el.dataset.id);
+      el.classList.add('brilla'); setTimeout(() => el.classList.remove('brilla'), 400);
+      avisar('Abriste: ' + (z.nombre || 'zona sin nombre'));
+    });
+    // Doble toque en modo admin: cambiar el nombre
+    lienzo.addEventListener('dblclick', e => {
+      const el = e.target.closest('.zona');
+      if (!el || !admin) return;
+      e.stopPropagation();
+      const z = zonas.find(x => x.id === el.dataset.id);
+      const n = prompt('Nombre de la zona', z.nombre);
+      if (n !== null) { z.nombre = n.trim().slice(0, 30); guardarZonas(); dibujar(); }
+    }, true);
+
     const dibujar = () => {
       lienzo.innerHTML = '';
       // El lienzo crece hacia abajo si las cajas llegan más lejos que la pantalla
       const fondo = cajas.reduce((m, b) => Math.max(m, b.f + b.h), 0);
-      lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (fondo + 3) * celda) + 'px';
+      lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (Math.max(fondo, AVATAR.f + AVATAR.h) + 1) * celda) + 'px';
+      // El avatar se acomoda en la cuadrícula igual que las cajas: 4 columnas de ancho, 11 filas de alto
+      const av = document.createElement('img');
+      av.id = 'avatar'; av.src = 'avatar.svg'; av.alt = '';
+      av.style.left = AVATAR.c * celda + 'px'; av.style.top = AVATAR.f * celda + 'px';
+      av.style.width = AVATAR.w * celda + 'px'; av.style.height = AVATAR.h * celda + 'px';
+      lienzo.appendChild(av);
+      dibujarZonas();
       for (const b of cajas) {
         const el = document.createElement('div');
         el.className = b.forma === 'redonda' ? 'caja redonda' : 'caja';
