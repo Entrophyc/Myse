@@ -47,6 +47,11 @@
     .estirar{position:absolute;right:3px;bottom:3px;width:24px;height:24px;border-radius:50%;background:var(--accent);touch-action:none}
     body.usuario .estirar{display:none}
 
+    /* ===== Botón redondo ===== */
+    .caja.redonda{border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center}
+    /* En un círculo la esquina queda afuera, así que la bolita se mete hacia la orilla */
+    .caja.redonda .estirar{right:10%;bottom:10%}
+
     /* ===== Botones de arriba y ventana para nombrar ===== */
     .botones{display:flex;gap:8px}
     #mas{font:inherit;font-size:26px;font-weight:700;width:48px;min-height:44px;border:2px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink)}
@@ -54,7 +59,7 @@
     #ventana{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
     #ventana.abierta{display:flex}
     #ventana form{background:var(--bg);color:var(--ink);padding:20px;border-radius:14px;width:min(90vw,360px);display:grid;gap:12px}
-    #ventana input{font:inherit;font-size:18px;padding:10px;border:2px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink)}
+    #ventana input,#ventana select{font:inherit;font-size:18px;padding:10px;border:2px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink)}
     #ventana button{font:inherit;font-size:18px;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink)}
     #ventana button[type=submit]{background:var(--accent);border-color:var(--accent);color:#fff}
     #borrarCaja{border-color:#c62828 !important;color:#c62828 !important}
@@ -84,6 +89,8 @@
       <input id="anchoCaja" type="number" min="1" max="8" value="2" inputmode="numeric">
       <label for="altoCaja">Alto, en celdas</label>
       <input id="altoCaja" type="number" min="1" max="20" value="2" inputmode="numeric">
+      <label for="formaCaja">Forma</label>
+      <select id="formaCaja"><option value="cuadrada">Cuadrada</option><option value="redonda">Redonda</option></select>
       <button type="submit" id="guardarCaja">Crear</button>
       <button type="button" id="borrarCaja">Borrar caja</button>
       <button type="button" id="cancelar">Cancelar</button>
@@ -134,7 +141,7 @@
       lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (fondo + 3) * celda) + 'px';
       for (const b of cajas) {
         const el = document.createElement('div');
-        el.className = 'caja';
+        el.className = b.forma === 'redonda' ? 'caja redonda' : 'caja';
         el.textContent = b.nombre;
         el.dataset.id = b.id;
         // HUECO: cada caja se encoge un poquito por dentro de sus celdas,
@@ -221,6 +228,7 @@
     const nombreCaja = document.getElementById('nombreCaja');
     const anchoCaja = document.getElementById('anchoCaja');
     const altoCaja = document.getElementById('altoCaja');
+    const formaCaja = document.getElementById('formaCaja');
     const borrarCaja = document.getElementById('borrarCaja');
     let editando = null, confirmarBorrar = false;
 
@@ -234,6 +242,7 @@
       nombreCaja.value = b ? b.nombre : '';
       anchoCaja.value = b ? b.w : 2;
       altoCaja.value = b ? b.h : 2;
+      formaCaja.value = b && b.forma === 'redonda' ? 'redonda' : 'cuadrada';
       ventana.classList.add('abierta');
     };
     const cerrar = () => ventana.classList.remove('abierta');
@@ -253,12 +262,13 @@
       const w = Math.max(1, Math.min(COLUMNAS, parseInt(anchoCaja.value, 10) || 2));
       const h = Math.max(1, Math.min(20, parseInt(altoCaja.value, 10) || 2));
       const nombre = nombreCaja.value.trim();
+      const forma = formaCaja.value === 'redonda' ? 'redonda' : 'cuadrada';
       if (editando) {
-        editando.nombre = nombre; editando.w = w; editando.h = h;
+        editando.nombre = nombre; editando.w = w; editando.h = h; editando.forma = forma;
         editando.c = Math.min(editando.c, COLUMNAS - w);
       } else {
         const lugar = hueco(w, h);
-        cajas.push({ id: 'caja-' + Date.now(), nombre, c: lugar.c, f: lugar.f, w, h });
+        cajas.push({ id: 'caja-' + Date.now(), nombre, c: lugar.c, f: lugar.f, w, h, forma });
       }
       cerrar(); guardar(); dibujar();
     });

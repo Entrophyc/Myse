@@ -14,8 +14,8 @@ Esta es la primera base, en modo administrador. Sirve para acomodar las cajas de
 |---|---|
 | **Mantener presionada una caja medio segundo y arrastrar** | Mueve la caja. Al soltar, su esquina encaja en la cuadrícula. |
 | **Arrastrar la bolita rosa de la esquina** | Estira o achica la caja, siempre en celdas completas. |
-| **Botón +** | Crea una caja nueva. Te pregunta nombre (opcional), ancho y alto en celdas. |
-| **Doble toque en una caja** | Abre la edición: cambiar nombre, cambiar tamaño o borrar. |
+| **Botón +** | Crea una caja nueva en el primer hueco libre. Te pregunta nombre (opcional), ancho, alto y forma (cuadrada o redonda). |
+| **Doble toque en una caja** | Abre la edición: cambiar nombre, cambiar tamaño, cambiar forma o borrar. |
 | **Borrar** | Pide un segundo toque para confirmar, para no borrar por accidente. |
 | **Botón del candado** | Abierto: ves la cuadrícula, los bordes punteados y las bolitas. Cerrado: así lo vería el usuario final, sin guías y sin poder mover nada. |
 
