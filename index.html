@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="manifest.json">
+  <title>Myse admin</title>
+  <meta name="claude:search" content="Una base de app web progresiva en modo administrador. Muestra una cuadrícula de fondo y cajas de menú con borde punteado que se pueden arrastrar, estirar, crear con tamaño elegido, renombrar y borrar; todo se acomoda en la cuadrícula.">
+  <style>
+    /* ===== Colores y tamaños base ===== */
+    :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--line:light-dark(#d6d6d6,#333333);--accent:#e0115f;--celda:50px}
+    :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+    *{box-sizing:border-box;min-width:0}
+    body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,sans-serif;overflow:hidden;height:100vh}
+
+    /* ===== Barra de arriba ===== */
+    header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;height:64px}
+    h1{margin:0;font-size:28px}
+    #candado{font:inherit;font-size:17px;padding:10px 14px;min-height:44px;border:2px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink)}
+    #candado:focus-visible{outline:3px solid var(--accent)}
+
+    /* ===== El lienzo con cuadrícula ===== */
+    #lienzo{position:relative;height:calc(100vh - 64px);touch-action:none;
+      /* La cuadrícula: dos líneas que se repiten cada "celda" */
+      background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+      background-size:var(--celda) var(--celda)}
+    body.usuario #lienzo{background-image:none}
+
+    /* ===== Las cajas de menú ===== */
+    .caja{position:absolute;padding:6px 8px;
+      font-size:13px;font-weight:600;border:3px dashed var(--accent);border-radius:12px;background:light-dark(#fff5f8,#2a141c);
+      transition:left .15s,top .15s;user-select:none;-webkit-user-select:none}
+    .caja.arrastrando{transition:none;opacity:.85;border-style:solid;z-index:9}
+    body.usuario .caja{border-style:solid;border-color:var(--line)}
+    @media (prefers-reduced-motion:reduce){.caja{transition:none}}
+
+    /* ===== Esquina para estirar ===== */
+    .estirar{position:absolute;right:-10px;bottom:-10px;width:28px;height:28px;border-radius:50%;background:var(--accent);touch-action:none}
+    body.usuario .estirar{display:none}
+
+    /* ===== Botones de arriba y ventana para nombrar ===== */
+    .botones{display:flex;gap:8px}
+    #mas{font:inherit;font-size:26px;font-weight:700;width:48px;min-height:44px;border:2px solid var(--ink);border-radius:10px;background:transparent;color:var(--ink)}
+    body.usuario #mas{display:none}
+    #ventana{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:20}
+    #ventana.abierta{display:flex}
+    #ventana form{background:var(--bg);color:var(--ink);padding:20px;border-radius:14px;width:min(90vw,360px);display:grid;gap:12px}
+    #ventana input{font:inherit;font-size:18px;padding:10px;border:2px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink)}
+    #ventana button{font:inherit;font-size:18px;min-height:44px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink)}
+    #ventana button[type=submit]{background:var(--accent);border-color:var(--accent);color:#fff}
+    #borrarCaja{border-color:#c62828 !important;color:#c62828 !important}
+    #ventana label{font-size:15px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Myse</h1>
+    <div class="botones">
+      <button id="mas" aria-label="Crear caja nueva">+</button>
+      <button id="candado">Modo admin: abierto</button>
+    </div>
+  </header>
+  <div id="lienzo"></div>
+
+  <!-- Ventana para crear o editar una caja -->
+  <div id="ventana">
+    <form id="formCaja">
+      <strong id="tituloVentana">Caja nueva</strong>
+      <label for="nombreCaja">Nombre (opcional)</label>
+      <input id="nombreCaja" maxlength="30" autocomplete="off">
+      <label for="anchoCaja">Ancho, en celdas</label>
+      <input id="anchoCaja" type="number" min="1" max="8" value="2" inputmode="numeric">
+      <label for="altoCaja">Alto, en celdas</label>
+      <input id="altoCaja" type="number" min="1" max="20" value="2" inputmode="numeric">
+      <button type="submit" id="guardarCaja">Crear</button>
+      <button type="button" id="borrarCaja">Borrar caja</button>
+      <button type="button" id="cancelar">Cancelar</button>
+    </form>
+  </div>
+
+  <script>
+  {
+    // ===== 1. La cuadrícula =====
+    // La pantalla se divide en COLUMNAS iguales. El tamaño de cada celda
+    // sale del ancho de la pantalla, así se adapta a cualquier celular o compu.
+    const COLUMNAS = 8;
+    const lienzo = document.getElementById('lienzo');
+    let celda = 50;
+
+    // ===== 2. Las cajas =====
+    // Cada caja guarda su lugar como números enteros de la cuadrícula
+    // (columna, fila, ancho, alto), no en pixeles. Así sirve en cualquier pantalla.
+    const inicial = [
+      { id: 'pendientes', nombre: 'Pendientes', c: 1, f: 1, w: 3, h: 2 },
+      { id: 'personal',   nombre: 'Personal',   c: 4, f: 1, w: 3, h: 2 },
+      { id: 'recursos',   nombre: 'Recursos',   c: 1, f: 4, w: 3, h: 2 },
+      { id: 'inventario', nombre: 'Inventario', c: 4, f: 4, w: 3, h: 2 },
+      { id: 'metas',      nombre: 'Metas',      c: 1, f: 7, w: 6, h: 2 }
+    ];
+
+    // Se intenta recordar dónde dejaste las cajas. Si falla, se usa lo inicial (principio del fusible).
+    let cajas;
+    try { cajas = JSON.parse(localStorage.getItem('myse-cajas')) || inicial; } catch (e) { cajas = inicial; }
+    if (!Array.isArray(cajas)) cajas = inicial;
+    const guardar = () => { try { localStorage.setItem('myse-cajas', JSON.stringify(cajas)); } catch (e) {} };
+
+    const dibujar = () => {
+      lienzo.innerHTML = '';
+      for (const b of cajas) {
+        const el = document.createElement('div');
+        el.className = 'caja';
+        el.textContent = b.nombre;
+        el.dataset.id = b.id;
+        el.style.left = b.c * celda + 'px';
+        el.style.top = b.f * celda + 'px';
+        el.style.width = b.w * celda + 'px';
+        el.style.height = b.h * celda + 'px';
+        const esq = document.createElement('div');
+        esq.className = 'estirar';
+        el.appendChild(esq);
+        lienzo.appendChild(el);
+      }
+    };
+
+    const medir = () => {
+      celda = lienzo.clientWidth / COLUMNAS;
+      document.documentElement.style.setProperty('--celda', celda + 'px');
+      dibujar();
+    };
+
+    // ===== 3. Mover las cajas (solo en modo admin) =====
+    // Mantienes presionada una caja medio segundo, la arrastras,
+    // y al soltar su esquina se acomoda en el punto más cercano de la cuadrícula.
+    // También: la bolita de la esquina estira la caja, y su tamaño encaja en la cuadrícula.
+    let admin = true, tomada = null, modo = null, temporizador = null, dx = 0, dy = 0;
+
+    lienzo.addEventListener('pointerdown', e => {
+      const el = e.target.closest('.caja');
+      if (!el || !admin) return;
+      if (e.target.classList.contains('estirar')) {
+        // Estirar empieza de inmediato
+        tomada = el; modo = 'estirar';
+        el.classList.add('arrastrando');
+        return;
+      }
+      const r = el.getBoundingClientRect();
+      dx = e.clientX - r.left; dy = e.clientY - r.top;
+      temporizador = setTimeout(() => {
+        tomada = el; modo = 'mover';
+        el.classList.add('arrastrando');
+      }, 500);
+    });
+
+    addEventListener('pointermove', e => {
+      if (!tomada) return;
+      const base = lienzo.getBoundingClientRect();
+      if (modo === 'mover') {
+        tomada.style.left = (e.clientX - base.left - dx) + 'px';
+        tomada.style.top = (e.clientY - base.top - dy) + 'px';
+      } else {
+        const izq = parseFloat(tomada.style.left), arr = parseFloat(tomada.style.top);
+        tomada.style.width = Math.max(celda, e.clientX - base.left - izq) + 'px';
+        tomada.style.height = Math.max(celda, e.clientY - base.top - arr) + 'px';
+      }
+    });
+
+    const soltar = () => {
+      clearTimeout(temporizador);
+      if (!tomada) return;
+      const b = cajas.find(x => x.id === tomada.dataset.id);
+      const filas = Math.max(1, Math.floor(lienzo.clientHeight / celda));
+      if (modo === 'mover') {
+        // Redondear a la celda más cercana = "encajar" la esquina en la cuadrícula, sin salirse
+        b.c = Math.max(0, Math.min(COLUMNAS - b.w, Math.round(parseFloat(tomada.style.left) / celda)));
+        b.f = Math.max(0, Math.min(filas - b.h, Math.round(parseFloat(tomada.style.top) / celda)));
+      } else {
+        // El tamaño también se redondea a celdas completas, mínimo 1
+        b.w = Math.max(1, Math.min(COLUMNAS - b.c, Math.round(parseFloat(tomada.style.width) / celda)));
+        b.h = Math.max(1, Math.min(filas - b.f, Math.round(parseFloat(tomada.style.height) / celda)));
+      }
+      tomada.classList.remove('arrastrando');
+      tomada = null; modo = null;
+      guardar();
+      dibujar();
+    };
+    addEventListener('pointerup', soltar);
+    addEventListener('pointercancel', soltar);
+
+    // ===== Crear y editar cajas =====
+    // Botón +: pregunta nombre, ancho y alto, y crea la caja.
+    // Doble toque en una caja (en modo admin): la renombras, cambias su tamaño o la borras.
+    const ventana = document.getElementById('ventana');
+    const nombreCaja = document.getElementById('nombreCaja');
+    const anchoCaja = document.getElementById('anchoCaja');
+    const altoCaja = document.getElementById('altoCaja');
+    const borrarCaja = document.getElementById('borrarCaja');
+    let editando = null, confirmarBorrar = false;
+
+    const abrir = b => {
+      editando = b || null;
+      confirmarBorrar = false;
+      borrarCaja.textContent = 'Borrar caja';
+      document.getElementById('tituloVentana').textContent = b ? 'Editar caja' : 'Caja nueva';
+      document.getElementById('guardarCaja').textContent = b ? 'Guardar' : 'Crear';
+      borrarCaja.style.display = b ? '' : 'none';
+      nombreCaja.value = b ? b.nombre : '';
+      anchoCaja.value = b ? b.w : 2;
+      altoCaja.value = b ? b.h : 2;
+      ventana.classList.add('abierta');
+    };
+    const cerrar = () => ventana.classList.remove('abierta');
+
+    document.getElementById('mas').addEventListener('click', () => abrir(null));
+    document.getElementById('cancelar').addEventListener('click', cerrar);
+
+    lienzo.addEventListener('dblclick', e => {
+      const el = e.target.closest('.caja');
+      if (!el || !admin) return;
+      abrir(cajas.find(x => x.id === el.dataset.id));
+    });
+
+    document.getElementById('formCaja').addEventListener('submit', e => {
+      e.preventDefault();
+      // Si escriben algo raro, se corrige solo a un número válido (fusible)
+      const w = Math.max(1, Math.min(COLUMNAS, parseInt(anchoCaja.value, 10) || 2));
+      const h = Math.max(1, Math.min(20, parseInt(altoCaja.value, 10) || 2));
+      const nombre = nombreCaja.value.trim();
+      if (editando) {
+        editando.nombre = nombre; editando.w = w; editando.h = h;
+        editando.c = Math.min(editando.c, COLUMNAS - w);
+      } else {
+        cajas.push({ id: 'caja-' + Date.now(), nombre, c: 0, f: 0, w, h });
+      }
+      cerrar(); guardar(); dibujar();
+    });
+
+    // Borrar pide un segundo toque para confirmar, así no se borra por accidente
+    borrarCaja.addEventListener('click', () => {
+      if (!editando) return;
+      if (!confirmarBorrar) { confirmarBorrar = true; borrarCaja.textContent = 'Toca otra vez para borrar'; return; }
+      cajas = cajas.filter(x => x !== editando);
+      cerrar(); guardar(); dibujar();
+    });
+
+    // ===== 4. El candado =====
+    // Abierto: ves la cuadrícula y bordes punteados, y puedes mover.
+    // Cerrado: así lo vería el usuario final, sin guías y sin mover nada.
+    const candado = document.getElementById('candado');
+    candado.addEventListener('click', () => {
+      admin = !admin;
+      document.body.classList.toggle('usuario', !admin);
+      candado.textContent = admin ? 'Modo admin: abierto' : 'Modo admin: cerrado';
+    });
+
+    new ResizeObserver(medir).observe(lienzo);
+    medir();
+
+    // ===== 5. El encargado de la bodega (service worker) =====
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  }
+  </script>
+</body>
+</html>
