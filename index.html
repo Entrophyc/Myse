@@ -31,11 +31,11 @@
     /* ===== El lienzo con cuadrícula ===== */
     #lienzo{position:relative;touch-action:none;
       /* La cuadrícula: dos líneas que se repiten cada "celda" */
-      background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px),var(--cielo);
-      background-size:var(--celda) var(--celda),var(--celda) var(--celda),100% 100%}
-    body.usuario #lienzo{background-image:var(--cielo);background-size:100% 100%}
+      background-color:#141230;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px),var(--cielo);
+      background-size:var(--celda) var(--celda),var(--celda) var(--celda),auto var(--alto,100vh);background-repeat:repeat,repeat,no-repeat;background-position:0 0,0 0,center top}
+    body.usuario #lienzo{background-image:var(--cielo);background-size:auto var(--alto,100vh)}
     /* Capa 1, el fondo: cielo de atardecer con estrellas */
-    :root{--cielo:radial-gradient(1.5px 1.5px at 15% 8%,#fff,transparent),radial-gradient(1px 1px at 70% 5%,#fff,transparent),radial-gradient(1.5px 1.5px at 85% 18%,#fff,transparent),radial-gradient(1px 1px at 30% 22%,#fff,transparent),radial-gradient(1px 1px at 55% 14%,#fff,transparent),linear-gradient(#141833 0%,#2b2a55 40%,#6a4a78 62%,#e8977a 80%,#2a2445 100%)}
+    :root{--cielo:url('fondo.jpg')}
     /* Capa 2, el avatar: no se puede tocar, los toques pasan a los botones */
     #avatar{position:absolute;pointer-events:none;z-index:0}
     .caja{z-index:2}
@@ -122,11 +122,12 @@
     const COLUMNAS = 8;
     // El avatar siempre cabe COMPLETO en la pantalla visible: se calcula su alto
     // con lo que se ve, y el ancho sale de la proporción de la imagen (ancho / alto).
-    const RELACION = 200 / 550; // cambiar si la imagen del avatar tiene otra proporción
+    const RELACION = 414 / 900; // ancho / alto de avatar.png; cambiar si cambia la imagen
     const avatarCaja = () => {
       const visible = document.getElementById('telefono').clientHeight - 64;
-      const y = 2 * celda;
-      const h = Math.max(4 * celda, Math.min(visible - y - celda * 0.3, 12 * celda));
+      // Los pies van justo sobre el mundo del fondo (al 63% del alto visible)
+      const h = visible * 0.56;
+      const y = visible * 0.63 - h;
       const w = h * RELACION;
       return { x: (lienzo.clientWidth - w) / 2, y, w, h };
     };
@@ -164,15 +165,15 @@
     // (x, y = centro; w, h = tamaño), así siguen en su lugar en cualquier pantalla
     // y con cualquier imagen de avatar.
     const zonasInicial = [
-      { id: 'pendientes', nombre: 'Pendientes', x: 50, y: 13, w: 40, h: 16 }, // la mente
-      { id: 'personal',   nombre: 'Personal',   x: 60, y: 33, w: 22, h: 10 }, // el corazón
-      { id: 'recursos',   nombre: 'Recursos',   x: 33, y: 47, w: 22, h: 9 },  // el bolsillo
-      { id: 'inventario', nombre: 'Inventario', x: 28, y: 29, w: 20, h: 9 }   // la mochila (correa del hombro)
+      { id: 'pendientes', nombre: 'Pendientes', x: 48, y: 9,  w: 30, h: 13 }, // la mente
+      { id: 'personal',   nombre: 'Personal',   x: 57, y: 30, w: 24, h: 9 },  // el corazón
+      { id: 'recursos',   nombre: 'Recursos',   x: 30, y: 47, w: 22, h: 8 },  // el bolsillo
+      { id: 'inventario', nombre: 'Inventario', x: 26, y: 25, w: 20, h: 8 }   // la mochila (correa del hombro)
     ];
     let zonas;
-    try { zonas = JSON.parse(localStorage.getItem('myse-zonas-v1')) || zonasInicial; } catch (e) { zonas = zonasInicial; }
+    try { zonas = JSON.parse(localStorage.getItem('myse-zonas-v2')) || zonasInicial; } catch (e) { zonas = zonasInicial; }
     if (!Array.isArray(zonas)) zonas = zonasInicial;
-    const guardarZonas = () => { try { localStorage.setItem('myse-zonas-v1', JSON.stringify(zonas)); } catch (e) {} };
+    const guardarZonas = () => { try { localStorage.setItem('myse-zonas-v2', JSON.stringify(zonas)); } catch (e) {} };
     const MIN = 44; // tamaño mínimo en pixeles para tocar con el dedo sin fallar
 
     const letrero = document.getElementById('letrero');
@@ -266,7 +267,8 @@
       const A = avatarCaja();
       // El avatar va centrado y siempre se ve completo
       const av = document.createElement('img');
-      av.id = 'avatar'; av.src = 'avatar.svg'; av.alt = '';
+      av.id = 'avatar'; av.src = 'avatar.png'; av.alt = '';
+      lienzo.style.setProperty('--alto', (document.getElementById('telefono').clientHeight - 64) + 'px');
       av.style.left = A.x + 'px'; av.style.top = A.y + 'px';
       av.style.width = A.w + 'px'; av.style.height = A.h + 'px';
       lienzo.appendChild(av);
