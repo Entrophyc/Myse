@@ -18,6 +18,7 @@ Esta es la primera base, en modo administrador. Sirve para acomodar las cajas de
 | **Doble toque en una caja** | Abre la edición: cambiar nombre, cambiar tamaño, cambiar forma o borrar. |
 | **Borrar** | Pide un segundo toque para confirmar, para no borrar por accidente. |
 | **Zonas del avatar** (óvalos amarillos) | Cada una abre un menú: cabeza = Pendientes, pecho = Personal, bolsillo = Recursos, correa = Inventario. En admin se arrastran, se estiran con su bolita y con doble toque se renombran. Avisa si dos se enciman. |
+| **Tocar una zona o una caja** | Abre su panel: una hoja que sube desde abajo con el nombre del menú. Se cierra con la X, tocando lo oscuro de afuera o con el botón atrás del cel. Por ahora está vacío. |
 | **Botón del candado** | Abierto: ves la cuadrícula, los bordes punteados y las bolitas. Cerrado: así lo vería el usuario final, sin guías y sin poder mover nada. |
 
 ## Cómo está hecha

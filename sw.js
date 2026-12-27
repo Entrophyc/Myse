@@ -1,5 +1,5 @@
 // Nombre de la copia guardada. Si cambias la app, sube el número (v3, v4...).
-const COPIA = 'myse-v9';
+const COPIA = 'myse-v10';
 
 // Al instalarse, guarda una copia de los archivos y entra en funciones de una vez
 self.addEventListener('install', e => {

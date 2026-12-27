@@ -80,6 +80,20 @@
     #ventana button[type=submit]{background:var(--accent);border-color:var(--accent);color:#fff}
     #borrarCaja{border-color:#c62828 !important;color:#c62828 !important}
     #ventana label{font-size:15px}
+
+    /* ===== El panel de cada menú: una hoja que sube desde abajo ===== */
+    #panel{position:fixed;inset:0;z-index:25;display:none;background:rgba(0,0,0,.45)}
+    #panel.abierto{display:block}
+    #hoja{position:absolute;left:0;right:0;bottom:0;max-height:75vh;overflow-y:auto;background:var(--bg);color:var(--ink);
+      border-radius:20px 20px 0 0;padding:8px 18px 24px;transform:translateY(100%);transition:transform .25s ease-out}
+    #panel.abierto #hoja{transform:translateY(0)}
+    @media (min-width:700px){#hoja{left:50%;right:auto;width:376px;margin-left:-188px;bottom:3vh}}
+    @media (prefers-reduced-motion:reduce){#hoja{transition:none}}
+    #agarradera{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px}
+    #cabezaPanel{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    #tituloPanel{margin:0;font-size:24px}
+    #cerrarPanel{font:inherit;font-size:22px;width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;background:transparent;color:var(--ink)}
+    #cuerpoPanel{margin-top:14px;color:var(--ink);opacity:.75}
   </style>
 </head>
 <body>
@@ -94,6 +108,19 @@
   </header>
   <div id="lienzo"></div>
   <div id="letrero" role="status"></div>
+  </div>
+
+
+  <!-- El panel de cada menú. Es el mismo para todos; solo cambia su título y su contenido -->
+  <div id="panel" aria-hidden="true">
+    <div id="hoja" role="dialog" aria-modal="true" aria-labelledby="tituloPanel">
+      <div id="agarradera"></div>
+      <div id="cabezaPanel">
+        <h2 id="tituloPanel">Menú</h2>
+        <button id="cerrarPanel" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="cuerpoPanel"></div>
+    </div>
   </div>
 
   <!-- Ventana para crear o editar una caja -->
@@ -181,6 +208,34 @@
     const avisar = t => { letrero.textContent = t; letrero.style.display = 'block';
       clearTimeout(tLetrero); tLetrero = setTimeout(() => letrero.style.display = 'none', 1800); };
 
+
+    // ===== 2c. El panel =====
+    // Un solo panel para todos los menús. Se abre con el nombre del menú
+    // y, por ahora, un texto de espera. Después cada menú pondrá aquí su contenido.
+    const panel = document.getElementById('panel');
+    const abrirPanel = nombre => {
+      document.getElementById('tituloPanel').textContent = nombre || 'Menú sin nombre';
+      document.getElementById('cuerpoPanel').textContent = 'Aquí irá el contenido de ' + (nombre || 'este menú') + '.';
+      panel.style.display = 'block';
+      requestAnimationFrame(() => panel.classList.add('abierto'));
+      panel.setAttribute('aria-hidden', 'false');
+      // Así el botón "atrás" del celular cierra el panel en vez de salir de la app
+      try { history.pushState({ panel: true }, ''); } catch (e) {}
+      document.getElementById('cerrarPanel').focus();
+    };
+    const cerrarPanel = (desdeAtras) => {
+      if (!panel.classList.contains('abierto')) return;
+      panel.classList.remove('abierto');
+      panel.setAttribute('aria-hidden', 'true');
+      setTimeout(() => { if (!panel.classList.contains('abierto')) panel.style.display = ''; }, 260);
+      if (!desdeAtras && history.state && history.state.panel) history.back();
+    };
+    document.getElementById('cerrarPanel').addEventListener('click', () => cerrarPanel(false));
+    // Tocar lo oscuro de afuera también cierra
+    panel.addEventListener('click', e => { if (e.target === panel) cerrarPanel(false); });
+    addEventListener('keydown', e => { if (e.key === 'Escape') cerrarPanel(false); });
+    addEventListener('popstate', () => cerrarPanel(true));
+
     let capa;
     const dibujarZonas = () => {
       capa = document.createElement('div');
@@ -247,8 +302,19 @@
       if (!el || (admin && zMovio)) return;
       const z = zonas.find(x => x.id === el.dataset.id);
       el.classList.add('brilla'); setTimeout(() => el.classList.remove('brilla'), 400);
-      avisar('Abriste: ' + (z.nombre || 'zona sin nombre'));
+      setTimeout(() => abrirPanel(z.nombre), 150); // deja ver el brillo un instante
     });
+    // Tocar una caja suelta (como Metas) también abre su panel.
+    // Espera un poquito por si era doble toque (que en admin abre la edición).
+    let tCaja, cajaMovida = false;
+    lienzo.addEventListener('click', e => {
+      const el = e.target.closest('.caja');
+      if (!el || cajaMovida || e.target.classList.contains('estirar')) return;
+      const b = cajas.find(x => x.id === el.dataset.id);
+      clearTimeout(tCaja);
+      tCaja = setTimeout(() => abrirPanel(b && b.nombre), admin ? 300 : 0);
+    });
+    lienzo.addEventListener('dblclick', () => clearTimeout(tCaja), true);
     // Doble toque en modo admin: cambiar el nombre
     lienzo.addEventListener('dblclick', e => {
       const el = e.target.closest('.zona');
@@ -336,6 +402,7 @@
     const soltar = () => {
       clearTimeout(temporizador);
       if (!tomada) return;
+      cajaMovida = true; setTimeout(() => cajaMovida = false, 50); // para que soltar no abra el panel
       const b = cajas.find(x => x.id === tomada.dataset.id);
       const filas = Math.max(1, Math.floor(lienzo.clientHeight / celda));
       if (modo === 'mover') {
