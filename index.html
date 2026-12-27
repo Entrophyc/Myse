@@ -13,6 +13,15 @@
     *{box-sizing:border-box;min-width:0}
     body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 system-ui,sans-serif;overflow:hidden;height:100vh}
 
+    /* ===== El teléfono ===== */
+    #telefono{height:100vh;overflow-y:auto;overflow-x:hidden}
+    /* En pantallas anchas (compu), se dibuja con forma de celular al centro */
+    @media (min-width:700px){
+      body{display:flex;align-items:center;justify-content:center;background:light-dark(#e6e6e6,#000)}
+      #telefono{width:400px;height:min(860px,94vh);background:var(--bg);
+        border:12px solid light-dark(#222,#2c2c2c);border-radius:44px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+    }
+
     /* ===== Barra de arriba ===== */
     header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;height:64px}
     h1{margin:0;font-size:28px}
@@ -20,7 +29,7 @@
     #candado:focus-visible{outline:3px solid var(--accent)}
 
     /* ===== El lienzo con cuadrícula ===== */
-    #lienzo{position:relative;min-height:calc(100vh - 64px);max-width:600px;margin:0 auto;touch-action:none;
+    #lienzo{position:relative;touch-action:none;
       /* La cuadrícula: dos líneas que se repiten cada "celda" */
       background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
       background-size:var(--celda) var(--celda)}
@@ -53,6 +62,8 @@
   </style>
 </head>
 <body>
+  <!-- El "teléfono": en el cel ocupa toda la pantalla; en la compu se ve como un cel al centro -->
+  <div id="telefono">
   <header>
     <h1>Myse</h1>
     <div class="botones">
@@ -61,6 +72,7 @@
     </div>
   </header>
   <div id="lienzo"></div>
+  </div>
 
   <!-- Ventana para crear o editar una caja -->
   <div id="ventana">
@@ -119,7 +131,7 @@
       lienzo.innerHTML = '';
       // El lienzo crece hacia abajo si las cajas llegan más lejos que la pantalla
       const fondo = cajas.reduce((m, b) => Math.max(m, b.f + b.h), 0);
-      lienzo.style.height = Math.max(innerHeight - 64, (fondo + 3) * celda) + 'px';
+      lienzo.style.height = Math.max(document.getElementById('telefono').clientHeight - 64, (fondo + 3) * celda) + 'px';
       for (const b of cajas) {
         const el = document.createElement('div');
         el.className = 'caja';
