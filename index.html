@@ -33,7 +33,7 @@
       /* La cuadrícula: dos líneas que se repiten cada "celda" */
       background-color:#141230;background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px),var(--cielo);
       background-size:var(--celda) var(--celda),var(--celda) var(--celda),auto var(--alto,100vh);background-repeat:repeat,repeat,no-repeat;background-position:0 0,0 0,center top}
-    body.usuario #lienzo{background-image:var(--cielo);background-size:auto var(--alto,100vh)}
+    body.usuario #lienzo{background-image:var(--cielo);background-size:auto var(--alto,100vh);background-repeat:no-repeat;background-position:center top}
     /* Capa 1, el fondo: cielo de atardecer con estrellas */
     :root{--cielo:url('fondo.jpg')}
     /* Capa 2, el avatar: no se puede tocar, los toques pasan a los botones */
